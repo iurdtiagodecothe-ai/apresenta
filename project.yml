@@ -12,7 +12,9 @@ targets:
     type: application
     platform: iOS
     sources:
-      - path: Apresenta
+      - path: .
+        includes:
+          - "*.swift"
     info:
       path: Config/Info.plist
       properties:
