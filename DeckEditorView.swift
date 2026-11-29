@@ -1,0 +1,374 @@
+import SwiftUI
+import PhotosUI
+import UniformTypeIdentifiers
+
+// MARK: - Editor: slides à esquerda, slide + notas à direita
+
+@MainActor
+struct DeckEditorView: View {
+    let deckID: UUID
+
+    @Environment(DeckStore.self) private var store
+    @Environment(PresenterModel.self) private var presenter
+    @Environment(AudioEngine.self) private var audio
+
+    @State private var selectedID: UUID?
+    @State private var editMode: EditMode = .inactive
+    @State private var photoItems: [PhotosPickerItem] = []
+    @State private var replaceItem: PhotosPickerItem?
+    @State private var showFiles = false
+    @State private var showPlaylist = false
+    @State private var presenting = false
+    @State private var importing = false
+
+    var body: some View {
+        Group {
+            if let deck = store.deck(deckID) {
+                content(deck)
+            } else {
+                ContentUnavailableView("Apresentação não encontrada", systemImage: "questionmark.folder")
+            }
+        }
+    }
+
+    // MARK: Layout principal
+
+    private func content(_ deck: Deck) -> some View {
+        HStack(spacing: 0) {
+            sidebar(deck)
+                .frame(width: 270)
+            Divider()
+            detail(deck)
+        }
+        .navigationTitle(deck.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button {
+                    showPlaylist = true
+                } label: {
+                    Label("Música (\(deck.tracks.count))", systemImage: "music.note.list")
+                }
+                Button {
+                    startPresenting(deck)
+                } label: {
+                    Label("Apresentar", systemImage: "play.fill")
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(deck.slides.isEmpty)
+            }
+        }
+        .sheet(isPresented: $showPlaylist) {
+            PlaylistEditorView(deckID: deckID)
+        }
+        .fullScreenCover(isPresented: $presenting) {
+            PresenterView()
+        }
+        .fileImporter(
+            isPresented: $showFiles,
+            allowedContentTypes: [.image, .pdf],
+            allowsMultipleSelection: true
+        ) { result in
+            guard case .success(let urls) = result else { return }
+            Task { await importFiles(urls) }
+        }
+        .onChange(of: photoItems) { _, items in
+            guard !items.isEmpty else { return }
+            Task { await importPhotos(items) }
+        }
+        .onChange(of: replaceItem) { _, item in
+            guard let item else { return }
+            Task { await replaceImage(item, in: deck) }
+        }
+        .onAppear {
+            if selectedID == nil { selectedID = deck.slides.first?.id }
+        }
+        .overlay {
+            if importing {
+                ProgressView("Importando…")
+                    .padding(24)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+            }
+        }
+    }
+
+    // MARK: Barra lateral (lista de slides)
+
+    private func sidebar(_ deck: Deck) -> some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("\(deck.slides.count) slides")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button(editMode.isEditing ? "OK" : "Ordenar") {
+                    editMode = editMode.isEditing ? .inactive : .active
+                }
+                .font(.subheadline)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+
+            List(selection: $selectedID) {
+                ForEach(Array(deck.slides.enumerated()), id: \.element.id) { i, slide in
+                    HStack(spacing: 8) {
+                        Text("\(i + 1)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .frame(width: 22)
+                        SlideView(slide: slide, thumbnail: true)
+                            .aspectRatio(16 / 9, contentMode: .fit)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.15)))
+                    }
+                    .tag(slide.id)
+                    .contextMenu {
+                        Button("Duplicar", systemImage: "plus.square.on.square") {
+                            duplicate(slide, in: deck)
+                        }
+                        Button("Excluir", systemImage: "trash", role: .destructive) {
+                            store.mutate(deckID) { d in d.slides.removeAll { $0.id == slide.id } }
+                        }
+                    }
+                }
+                .onMove { source, destination in
+                    store.mutate(deckID) { $0.slides.move(fromOffsets: source, toOffset: destination) }
+                }
+                .onDelete { offsets in
+                    store.mutate(deckID) { $0.slides.remove(atOffsets: offsets) }
+                }
+            }
+            .listStyle(.plain)
+            .environment(\.editMode, $editMode)
+
+            Divider()
+            HStack(spacing: 8) {
+                PhotosPicker(selection: $photoItems, matching: .images) {
+                    Label("Fotos", systemImage: "photo.on.rectangle")
+                }
+                Button {
+                    showFiles = true
+                } label: {
+                    Label("PDF", systemImage: "doc.richtext")
+                }
+                Button {
+                    addSlide(Slide(text: "Novo texto"))
+                } label: {
+                    Label("Texto", systemImage: "textformat")
+                }
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .font(.caption)
+            .padding(10)
+        }
+    }
+
+    // MARK: Detalhe (slide selecionado + notas)
+
+    @ViewBuilder
+    private func detail(_ deck: Deck) -> some View {
+        if let slide = deck.slides.first(where: { $0.id == selectedID }) ?? deck.slides.first {
+            VStack(alignment: .leading, spacing: 14) {
+                SlideView(slide: slide)
+                    .aspectRatio(16 / 9, contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(.white.opacity(0.15)))
+                    .frame(maxWidth: .infinity, maxHeight: 340)
+
+                HStack(spacing: 12) {
+                    PhotosPicker(selection: $replaceItem, matching: .images) {
+                        Label(slide.imageFile == nil ? "Escolher imagem" : "Trocar imagem",
+                              systemImage: "photo")
+                    }
+                    .buttonStyle(.bordered)
+
+                    if slide.imageFile != nil {
+                        Button(role: .destructive) {
+                            store.mutateSlide(deckID, slide.id) { $0.imageFile = nil }
+                        } label: {
+                            Label("Remover imagem", systemImage: "xmark.circle")
+                        }
+                        .buttonStyle(.bordered)
+
+                        Toggle("Preencher tela", isOn: binding(slide, \.fillScreen))
+                            .fixedSize()
+                    }
+                    Spacer()
+                }
+
+                TextField("Texto no slide (opcional)", text: binding(slide, \.text), axis: .vertical)
+                    .lineLimit(1...3)
+                    .textFieldStyle(.roundedBorder)
+
+                Label("Notas — só você vê", systemImage: "note.text")
+                    .font(.headline)
+
+                TextEditor(text: binding(slide, \.notes))
+                    .font(.title3)
+                    .scrollContentBackground(.hidden)
+                    .padding(10)
+                    .background(Color(.secondarySystemBackground))
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+            }
+            .padding(20)
+        } else {
+            ContentUnavailableView(
+                "Slides vazios",
+                systemImage: "photo.on.rectangle.angled",
+                description: Text("Adicione fotos, um PDF (exportado do Keynote ou PowerPoint) ou um slide de texto.")
+            )
+        }
+    }
+
+    private func binding<T>(_ slide: Slide, _ keyPath: WritableKeyPath<Slide, T>) -> Binding<T> {
+        Binding(
+            get: { slide[keyPath: keyPath] },
+            set: { newValue in
+                store.mutateSlide(deckID, slide.id) { $0[keyPath: keyPath] = newValue }
+            }
+        )
+    }
+
+    // MARK: Ações
+
+    private func startPresenting(_ deck: Deck) {
+        store.saveNow()
+        let startIndex = deck.slides.firstIndex { $0.id == selectedID } ?? 0
+        presenter.start(deck, at: startIndex)
+        audio.load(deck.tracks)
+        presenting = true
+    }
+
+    private func addSlide(_ slide: Slide) {
+        store.mutate(deckID) { $0.slides.append(slide) }
+        selectedID = slide.id
+    }
+
+    private func duplicate(_ slide: Slide, in deck: Deck) {
+        var copy = slide
+        copy.id = UUID()
+        store.mutate(deckID) { d in
+            if let i = d.slides.firstIndex(where: { $0.id == slide.id }) {
+                d.slides.insert(copy, at: i + 1)
+            } else {
+                d.slides.append(copy)
+            }
+        }
+        selectedID = copy.id
+    }
+
+    private func importPhotos(_ items: [PhotosPickerItem]) async {
+        importing = true
+        defer {
+            importing = false
+            photoItems = []
+        }
+        for item in items {
+            guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
+            let file = await Task.detached(priority: .userInitiated) { ImageStore.save(data) }.value
+            if let file { addSlide(Slide(imageFile: file)) }
+        }
+    }
+
+    private func replaceImage(_ item: PhotosPickerItem, in deck: Deck) async {
+        importing = true
+        defer {
+            importing = false
+            replaceItem = nil
+        }
+        let target = deck.slides.first(where: { $0.id == selectedID }) ?? deck.slides.first
+        guard let target,
+              let data = try? await item.loadTransferable(type: Data.self) else { return }
+        let file = await Task.detached(priority: .userInitiated) { ImageStore.save(data) }.value
+        if let file {
+            store.mutateSlide(deckID, target.id) { $0.imageFile = file }
+        }
+    }
+
+    private func importFiles(_ urls: [URL]) async {
+        importing = true
+        defer { importing = false }
+        for url in urls {
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+
+            if url.pathExtension.lowercased() == "pdf" {
+                let files = await Task.detached(priority: .userInitiated) { ImageStore.importPDF(url) }.value
+                for file in files { addSlide(Slide(imageFile: file)) }
+            } else if let data = try? Data(contentsOf: url) {
+                let file = await Task.detached(priority: .userInitiated) { ImageStore.save(data) }.value
+                if let file { addSlide(Slide(imageFile: file)) }
+            }
+        }
+    }
+}
+
+// MARK: - Editor da playlist de fundo
+
+struct PlaylistEditorView: View {
+    let deckID: UUID
+
+    @Environment(DeckStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var importing = false
+
+    var body: some View {
+        NavigationStack {
+            let tracks = store.deck(deckID)?.tracks ?? []
+            List {
+                if tracks.isEmpty {
+                    Text("Adicione músicas de fundo (arquivos MP3, M4A, WAV…). Elas tocam sem interferir na imagem da TV.")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(tracks) { track in
+                    Label(track.name, systemImage: "music.note")
+                }
+                .onMove { source, destination in
+                    store.mutate(deckID) { $0.tracks.move(fromOffsets: source, toOffset: destination) }
+                }
+                .onDelete { offsets in
+                    store.mutate(deckID) { $0.tracks.remove(atOffsets: offsets) }
+                }
+            }
+            .navigationTitle("Playlist de fundo")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { EditButton() }
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button {
+                        importing = true
+                    } label: {
+                        Label("Adicionar", systemImage: "plus")
+                    }
+                    Button("Concluir") { dismiss() }
+                }
+            }
+            .fileImporter(
+                isPresented: $importing,
+                allowedContentTypes: [.audio],
+                allowsMultipleSelection: true
+            ) { result in
+                guard case .success(let urls) = result else { return }
+                addTracks(urls)
+            }
+        }
+    }
+
+    private func addTracks(_ urls: [URL]) {
+        for url in urls {
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+
+            let ext = url.pathExtension
+            let fileName = UUID().uuidString + (ext.isEmpty ? "" : "." + ext)
+            do {
+                try FileManager.default.copyItem(at: url, to: Media.url(fileName))
+                let track = Track(name: url.deletingPathExtension().lastPathComponent, file: fileName)
+                store.mutate(deckID) { $0.tracks.append(track) }
+            } catch {
+                print("Erro ao importar música: \(error)")
+            }
+        }
+    }
+}
