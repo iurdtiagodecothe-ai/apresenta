@@ -9,7 +9,6 @@ struct PresenterView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var notesSize: CGFloat = 24
-    @State private var showMirror = false
     @State private var confirmEnd = false
 
     var body: some View {
@@ -83,7 +82,6 @@ struct PresenterView: View {
             }
         }
         .background { shortcuts }
-        .fullScreenCover(isPresented: $showMirror) { MirrorFullscreenView() }
         .confirmationDialog("Encerrar a apresentação?", isPresented: $confirmEnd, titleVisibility: .visible) {
             Button("Encerrar e parar a música", role: .destructive) { end() }
             Button("Continuar", role: .cancel) {}
@@ -133,12 +131,6 @@ struct PresenterView: View {
                       systemImage: model.isBlack ? "eye" : "eye.slash")
             }
             .tint(model.isBlack ? Color.red : Color.accentColor)
-
-            Button {
-                showMirror = true
-            } label: {
-                Label("Espelho", systemImage: "rectangle.on.rectangle")
-            }
 
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 Text(elapsed(context.date))
