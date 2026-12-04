@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 // MARK: - Modo apresentador (só no iPad; a TV mostra apenas o slide)
 
@@ -7,7 +8,7 @@ struct PresenterView: View {
     @Environment(AudioEngine.self) private var audio
     @Environment(\.dismiss) private var dismiss
 
-    @State private var notesSize: CGFloat = 28
+    @State private var notesSize: CGFloat = 24
     @State private var showMirror = false
     @State private var confirmEnd = false
 
@@ -16,60 +17,69 @@ struct PresenterView: View {
             VStack(spacing: 0) {
                 topBar
 
-                HStack(alignment: .top, spacing: 16) {
-                    // Slide que está na TV
-                    labelled("NA TELA", color: .red) {
-                        SlideView(slide: model.currentSlide)
-                            .aspectRatio(16 / 9, contentMode: .fit)
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
-                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(.red, lineWidth: 2))
-                            .overlay {
-                                if model.isBlack {
-                                    ZStack {
-                                        Color.black.opacity(0.75)
-                                        Text("TELA PRETA NA TV")
-                                            .font(.headline)
-                                            .foregroundStyle(.white)
-                                    }
-                                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                                }
-                            }
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .gesture(
-                                DragGesture(minimumDistance: 30).onEnded { value in
-                                    if value.translation.width < -40 { model.next() }
-                                    else if value.translation.width > 40 { model.previous() }
-                                }
-                            )
-                    }
-
-                    // Próximo slide + playlist
-                    VStack(spacing: 12) {
-                        labelled("PRÓXIMO", color: .secondary) {
-                            Group {
-                                if let next = model.nextSlide {
-                                    SlideView(slide: next)
-                                } else {
-                                    ZStack {
-                                        Color(.secondarySystemBackground)
-                                        Text("Fim da apresentação")
-                                            .foregroundStyle(.secondary)
+                GeometryReader { stage in
+                    HStack(alignment: .top, spacing: 14) {
+                        // Slide que está na TV (grande)
+                        labelled("NA TELA", color: .red) {
+                            SlideView(slide: model.currentSlide)
+                                .aspectRatio(16 / 9, contentMode: .fit)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(.red, lineWidth: 2))
+                                .overlay {
+                                    if model.isBlack {
+                                        ZStack {
+                                            Color.black.opacity(0.75)
+                                            Text("TELA PRETA NA TV")
+                                                .font(.headline)
+                                                .foregroundStyle(.white)
+                                        }
+                                        .clipShape(RoundedRectangle(cornerRadius: 10))
                                     }
                                 }
-                            }
-                            .aspectRatio(16 / 9, contentMode: .fit)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.2)))
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .gesture(
+                                    DragGesture(minimumDistance: 30).onEnded { value in
+                                        if value.translation.width < -40 { model.next() }
+                                        else if value.translation.width > 40 { model.previous() }
+                                    }
+                                )
                         }
-                        PlaylistPanel()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+
+                        // Próximo slide (em cima) + lista de músicas (alta, embaixo)
+                        VStack(spacing: 10) {
+                            labelled("PRÓXIMO", color: .secondary) {
+                                Group {
+                                    if let next = model.nextSlide {
+                                        SlideView(slide: next)
+                                    } else {
+                                        ZStack {
+                                            Color(.secondarySystemBackground)
+                                            Text("Fim da apresentação")
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                    }
+                                }
+                                .aspectRatio(16 / 9, contentMode: .fit)
+                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.2)))
+                                .frame(maxWidth: .infinity)
+                            }
+                            .frame(maxHeight: stage.size.height * 0.28)
+
+                            PlaylistPanel()
+                                .frame(maxHeight: .infinity)
+                        }
+                        .frame(width: stage.size.width * 0.36)
                     }
-                    .frame(width: geo.size.width * 0.34)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
                 }
-                .padding(16)
-                .frame(height: geo.size.height * 0.52)
 
                 Divider()
                 notesArea
+                    .frame(height: geo.size.height * 0.20)
             }
         }
         .background { shortcuts }
@@ -166,7 +176,8 @@ struct PresenterView: View {
             }
             .id(model.index)
         }
-        .padding(16)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
     }
 
     // MARK: Auxiliares
@@ -216,6 +227,9 @@ struct PresenterView: View {
 
 struct PlaylistPanel: View {
     @Environment(AudioEngine.self) private var audio
+    @Environment(DeckStore.self) private var store
+    @Environment(PresenterModel.self) private var model
+    @State private var importing = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -227,6 +241,13 @@ struct PlaylistPanel: View {
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
                 Spacer()
+                Button {
+                    importing = true
+                } label: {
+                    Label("Adicionar", systemImage: "plus")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             }
 
             TimelineView(.periodic(from: .now, by: 0.5)) { _ in
@@ -267,7 +288,7 @@ struct PlaylistPanel: View {
                                 }
                             }
                             .contentShape(Rectangle())
-                            .padding(.vertical, 6)
+                            .padding(.vertical, 5)
                         }
                         .buttonStyle(.plain)
                         Divider()
@@ -278,6 +299,15 @@ struct PlaylistPanel: View {
         .padding(12)
         .background(Color(.secondarySystemBackground))
         .clipShape(RoundedRectangle(cornerRadius: 12))
-        .frame(maxHeight: .infinity)
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.audio], allowsMultipleSelection: true) { result in
+            guard case .success(let urls) = result else { return }
+            for url in urls {
+                guard let track = Media.importAudio(url) else { continue }
+                audio.tracks.append(track)
+                if let id = model.deck?.id {
+                    store.mutate(id) { $0.tracks.append(track) }
+                }
+            }
+        }
     }
 }

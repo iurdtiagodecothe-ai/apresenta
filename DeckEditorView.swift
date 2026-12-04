@@ -357,18 +357,8 @@ struct PlaylistEditorView: View {
 
     private func addTracks(_ urls: [URL]) {
         for url in urls {
-            let access = url.startAccessingSecurityScopedResource()
-            defer { if access { url.stopAccessingSecurityScopedResource() } }
-
-            let ext = url.pathExtension
-            let fileName = UUID().uuidString + (ext.isEmpty ? "" : "." + ext)
-            do {
-                try FileManager.default.copyItem(at: url, to: Media.url(fileName))
-                let track = Track(name: url.deletingPathExtension().lastPathComponent, file: fileName)
-                store.mutate(deckID) { $0.tracks.append(track) }
-            } catch {
-                print("Erro ao importar música: \(error)")
-            }
+            guard let track = Media.importAudio(url) else { continue }
+            store.mutate(deckID) { $0.tracks.append(track) }
         }
     }
 }

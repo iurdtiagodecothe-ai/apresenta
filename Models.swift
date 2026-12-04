@@ -38,6 +38,21 @@ enum Media {
     static func url(_ name: String) -> URL {
         dir.appending(path: name)
     }
+
+    /// Copia um arquivo de áudio (MP3, M4A, WAV…) para dentro do app e devolve a faixa.
+    static func importAudio(_ url: URL) -> Track? {
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        let ext = url.pathExtension
+        let fileName = UUID().uuidString + (ext.isEmpty ? "" : "." + ext)
+        do {
+            try FileManager.default.copyItem(at: url, to: Media.url(fileName))
+            return Track(name: url.deletingPathExtension().lastPathComponent, file: fileName)
+        } catch {
+            print("Erro ao importar música: \(error)")
+            return nil
+        }
+    }
 }
 
 // MARK: - Imagens (importar, reduzir, cache)
