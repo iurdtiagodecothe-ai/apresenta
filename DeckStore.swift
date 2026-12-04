@@ -37,7 +37,9 @@ final class DeckStore {
     func deleteDeck(_ id: UUID) {
         guard let deck = deck(id) else { return }
         for slide in deck.slides {
-            if let f = slide.imageFile { try? FileManager.default.removeItem(at: Media.url(f)) }
+            for f in [slide.imageFile, slide.videoFile, slide.posterFile].compactMap({ $0 }) {
+                try? FileManager.default.removeItem(at: Media.url(f))
+            }
         }
         for track in deck.tracks {
             try? FileManager.default.removeItem(at: Media.url(track.file))

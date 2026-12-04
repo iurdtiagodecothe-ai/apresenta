@@ -30,18 +30,31 @@ final class PresenterModel {
         index = deck.slides.indices.contains(startIndex) ? startIndex : 0
         isBlack = false
         startedAt = Date()
+        VideoController.shared.prepare(currentSlide)
     }
 
     func stop() {
         deck = nil
         isBlack = false
+        VideoController.shared.prepare(nil)
+    }
+
+    func toggleBlack() {
+        isBlack.toggle()
+        if isBlack { VideoController.shared.pause() }
     }
 
     func next() {
-        if index < slides.count - 1 { index += 1 }
+        if index < slides.count - 1 {
+            index += 1
+            VideoController.shared.prepare(currentSlide)
+        }
     }
 
     func previous() {
-        if index > 0 { index -= 1 }
+        if index > 0 {
+            index -= 1
+            VideoController.shared.prepare(currentSlide)
+        }
     }
 }

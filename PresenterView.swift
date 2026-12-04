@@ -20,10 +20,15 @@ struct PresenterView: View {
                     HStack(alignment: .top, spacing: 14) {
                         // Slide que está na TV (grande)
                         labelled("NA TELA", color: .red) {
-                            SlideView(slide: model.currentSlide)
+                            SlideView(slide: model.currentSlide, live: true)
                                 .aspectRatio(16 / 9, contentMode: .fit)
                                 .clipShape(RoundedRectangle(cornerRadius: 10))
                                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(.red, lineWidth: 2))
+                                .overlay(alignment: .bottom) {
+                                    if model.currentSlide?.isVideo == true {
+                                        VideoControls().padding(8)
+                                    }
+                                }
                                 .overlay {
                                     if model.isBlack {
                                         ZStack {
@@ -125,7 +130,7 @@ struct PresenterView: View {
             Spacer()
 
             Button {
-                model.isBlack.toggle()
+                model.toggleBlack()
             } label: {
                 Label(model.isBlack ? "Mostrar" : "Tela preta",
                       systemImage: model.isBlack ? "eye" : "eye.slash")
@@ -208,7 +213,8 @@ struct PresenterView: View {
             Button("") { model.previous() }.keyboardShortcut(.leftArrow, modifiers: [])
             Button("") { model.previous() }.keyboardShortcut(.upArrow, modifiers: [])
             Button("") { model.previous() }.keyboardShortcut(.pageUp, modifiers: [])
-            Button("") { model.isBlack.toggle() }.keyboardShortcut("b", modifiers: [])
+            Button("") { model.toggleBlack() }.keyboardShortcut("b", modifiers: [])
+            Button("") { VideoController.shared.toggle() }.keyboardShortcut("p", modifiers: [])
         }
         .opacity(0)
         .allowsHitTesting(false)

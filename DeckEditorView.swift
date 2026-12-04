@@ -2,7 +2,23 @@ import SwiftUI
 import PhotosUI
 import UniformTypeIdentifiers
 
-// MARK: - Editor: slides à esquerda, slide + notas à direita
+// MARK: - Editor: mídia (fotos, vídeos, slides) à esquerda, item + notas à direita
+
+/// Vídeo escolhido na galeria: copia o arquivo para dentro do app.
+struct PickedMovie: Transferable {
+    let fileName: String
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(contentType: .movie) { movie in
+            SentTransferredFile(Media.url(movie.fileName))
+        } importing: { received in
+            guard let name = Media.copyIn(received.file) else {
+                throw CocoaError(.fileWriteUnknown)
+            }
+            return PickedMovie(fileName: name)
+        }
+    }
+}
 
 @MainActor
 struct DeckEditorView: View {
@@ -66,7 +82,7 @@ struct DeckEditorView: View {
         }
         .fileImporter(
             isPresented: $showFiles,
-            allowedContentTypes: [.image, .pdf],
+            allowedContentTypes: [.image, .pdf, .movie],
             allowsMultipleSelection: true
         ) { result in
             guard case .success(let urls) = result else { return }
@@ -97,7 +113,7 @@ struct DeckEditorView: View {
     private func sidebar(_ deck: Deck) -> some View {
         VStack(spacing: 0) {
             HStack {
-                Text("\(deck.slides.count) slides")
+                Text("\(deck.slides.count) itens de mídia")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -143,13 +159,13 @@ struct DeckEditorView: View {
 
             Divider()
             HStack(spacing: 8) {
-                PhotosPicker(selection: $photoItems, matching: .images) {
-                    Label("Fotos", systemImage: "photo.on.rectangle")
+                PhotosPicker(selection: $photoItems, matching: .any(of: [.images, .videos])) {
+                    Label("Fotos/Vídeos", systemImage: "photo.on.rectangle")
                 }
                 Button {
                     showFiles = true
                 } label: {
-                    Label("PDF", systemImage: "doc.richtext")
+                    Label("Arquivos", systemImage: "doc.richtext")
                 }
                 Button {
                     addSlide(Slide(text: "Novo texto"))
@@ -176,6 +192,17 @@ struct DeckEditorView: View {
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(.white.opacity(0.15)))
                     .frame(maxWidth: .infinity, maxHeight: 340)
 
+                if slide.isVideo {
+                    HStack(spacing: 18) {
+                        Label("Vídeo", systemImage: "film")
+                            .foregroundStyle(.secondary)
+                        Toggle("Repetir", isOn: flag(slide, \.videoLoop)).fixedSize()
+                        Toggle("Sem som", isOn: flag(slide, \.videoMuted)).fixedSize()
+                        Toggle("Iniciar sozinho", isOn: flag(slide, \.videoAutoplay)).fixedSize()
+                        Toggle("Preencher tela", isOn: binding(slide, \.fillScreen)).fixedSize()
+                        Spacer()
+                    }
+                } else {
                 HStack(spacing: 12) {
                     PhotosPicker(selection: $replaceItem, matching: .images) {
                         Label(slide.imageFile == nil ? "Escolher imagem" : "Trocar imagem",
@@ -196,6 +223,7 @@ struct DeckEditorView: View {
                     }
                     Spacer()
                 }
+                }
 
                 TextField("Texto no slide (opcional)", text: binding(slide, \.text), axis: .vertical)
                     .lineLimit(1...3)
@@ -214,11 +242,20 @@ struct DeckEditorView: View {
             .padding(20)
         } else {
             ContentUnavailableView(
-                "Slides vazios",
+                "Nenhuma mídia",
                 systemImage: "photo.on.rectangle.angled",
-                description: Text("Adicione fotos, um PDF (exportado do Keynote ou PowerPoint) ou um slide de texto.")
+                description: Text("Adicione fotos, vídeos, um PDF (exportado do Keynote ou PowerPoint) ou um slide de texto. Tudo fica na mesma lista.")
             )
         }
+    }
+
+    private func flag(_ slide: Slide, _ keyPath: WritableKeyPath<Slide, Bool?>) -> Binding<Bool> {
+        Binding(
+            get: { slide[keyPath: keyPath] ?? false },
+            set: { newValue in
+                store.mutateSlide(deckID, slide.id) { $0[keyPath: keyPath] = newValue }
+            }
+        )
     }
 
     private func binding<T>(_ slide: Slide, _ keyPath: WritableKeyPath<Slide, T>) -> Binding<T> {
@@ -265,10 +302,22 @@ struct DeckEditorView: View {
             photoItems = []
         }
         for item in items {
-            guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
-            let file = await Task.detached(priority: .userInitiated) { ImageStore.save(data) }.value
-            if let file { addSlide(Slide(imageFile: file)) }
+            if item.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) {
+                if let movie = try? await item.loadTransferable(type: PickedMovie.self) {
+                    await addVideo(file: movie.fileName)
+                }
+            } else if let data = try? await item.loadTransferable(type: Data.self) {
+                let file = await Task.detached(priority: .userInitiated) { ImageStore.save(data) }.value
+                if let file { addSlide(Slide(imageFile: file)) }
+            }
         }
+    }
+
+    private func addVideo(file: String) async {
+        let poster = await Task.detached(priority: .userInitiated) {
+            await ImageStore.poster(forVideo: file)
+        }.value
+        addSlide(Slide(videoFile: file, posterFile: poster))
     }
 
     private func replaceImage(_ item: PhotosPickerItem, in deck: Deck) async {
@@ -293,7 +342,10 @@ struct DeckEditorView: View {
             let access = url.startAccessingSecurityScopedResource()
             defer { if access { url.stopAccessingSecurityScopedResource() } }
 
-            if url.pathExtension.lowercased() == "pdf" {
+            if UTType(filenameExtension: url.pathExtension)?.conforms(to: .movie) == true {
+                let name = await Task.detached(priority: .userInitiated) { Media.copyIn(url) }.value
+                if let name { await addVideo(file: name) }
+            } else if url.pathExtension.lowercased() == "pdf" {
                 let files = await Task.detached(priority: .userInitiated) { ImageStore.importPDF(url) }.value
                 for file in files { addSlide(Slide(imageFile: file)) }
             } else if let data = try? Data(contentsOf: url) {

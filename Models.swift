@@ -1,6 +1,7 @@
 import Foundation
 import UIKit
 import PDFKit
+import AVFoundation
 
 // MARK: - Modelos
 
@@ -10,6 +11,13 @@ struct Slide: Identifiable, Codable, Hashable {
     var text: String = ""           // texto grande no slide (avisos, versículo...)
     var notes: String = ""          // notas só para você
     var fillScreen: Bool = false    // true = preencher a tela (corta), false = caber inteira
+    var videoFile: String?          // se for vídeo: arquivo em Documents/Media
+    var posterFile: String?         // miniatura do vídeo (imagem)
+    var videoLoop: Bool?            // repetir
+    var videoMuted: Bool?           // sem som
+    var videoAutoplay: Bool?        // iniciar sozinho ao entrar no ar
+
+    var isVideo: Bool { videoFile != nil }
 }
 
 struct Track: Identifiable, Codable, Hashable {
@@ -37,6 +45,19 @@ enum Media {
 
     static func url(_ name: String) -> URL {
         dir.appending(path: name)
+    }
+
+    /// Copia qualquer arquivo (ex.: vídeo) para dentro do app e devolve o nome salvo.
+    static func copyIn(_ url: URL, defaultExt: String = "mov") -> String? {
+        let ext = url.pathExtension.isEmpty ? defaultExt : url.pathExtension
+        let name = UUID().uuidString + "." + ext
+        do {
+            try FileManager.default.copyItem(at: url, to: Media.url(name))
+            return name
+        } catch {
+            print("Erro ao copiar arquivo: \(error)")
+            return nil
+        }
     }
 
     /// Copia um arquivo de áudio (MP3, M4A, WAV…) para dentro do app e devolve a faixa.
@@ -91,6 +112,25 @@ final class ImageStore {
         guard let img = UIImage(data: data) else { return nil }
         let resized = img.downscaled(maxDimension: 3840)
         guard let jpg = resized.jpegData(compressionQuality: 0.9) else { return nil }
+        let name = UUID().uuidString + ".jpg"
+        do {
+            try jpg.write(to: Media.url(name))
+            return name
+        } catch {
+            return nil
+        }
+    }
+
+    /// Cria uma miniatura (JPEG) a partir de um vídeo já salvo em Media.
+    static func poster(forVideo file: String) async -> String? {
+        let asset = AVURLAsset(url: Media.url(file))
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: 1920, height: 1080)
+        let total = (try? await asset.load(.duration).seconds) ?? 0
+        let time = CMTime(seconds: total.isFinite ? min(1, total / 10) : 0, preferredTimescale: 600)
+        guard let result = try? await generator.image(at: time),
+              let jpg = UIImage(cgImage: result.image).jpegData(compressionQuality: 0.85) else { return nil }
         let name = UUID().uuidString + ".jpg"
         do {
             try jpg.write(to: Media.url(name))

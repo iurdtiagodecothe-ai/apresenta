@@ -103,7 +103,7 @@ struct DeckCard: View {
             Text(deck.name)
                 .font(.headline)
                 .lineLimit(1)
-            Text("\(deck.slides.count) slides · \(deck.tracks.count) músicas")
+            Text("\(deck.slides.count) itens de mídia · \(deck.tracks.count) músicas")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

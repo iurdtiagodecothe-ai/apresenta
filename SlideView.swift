@@ -5,22 +5,34 @@ import SwiftUI
 struct SlideView: View {
     let slide: Slide?
     var thumbnail = false
+    var live = false        // true = tela principal / TV (vídeo toca de verdade)
 
     var body: some View {
         GeometryReader { geo in
             ZStack {
                 Color.black
                 if let slide {
-                    if let file = slide.imageFile,
-                       let img = ImageStore.shared.image(file, thumbnail: thumbnail) {
-                        Image(uiImage: img)
-                            .resizable()
-                            .aspectRatio(contentMode: slide.fillScreen ? .fill : .fit)
+                    if slide.isVideo && live {
+                        VideoPlayerView(player: VideoController.shared.player, fill: slide.fillScreen)
                             .frame(width: geo.size.width, height: geo.size.height)
-                            .clipped()
+                    } else {
+                        if let file = slide.imageFile ?? slide.posterFile,
+                           let img = ImageStore.shared.image(file, thumbnail: thumbnail) {
+                            Image(uiImage: img)
+                                .resizable()
+                                .aspectRatio(contentMode: slide.fillScreen ? .fill : .fit)
+                                .frame(width: geo.size.width, height: geo.size.height)
+                                .clipped()
+                        }
+                        if slide.isVideo {
+                            Image(systemName: "play.circle.fill")
+                                .font(.system(size: geo.size.height * 0.22))
+                                .foregroundStyle(.white.opacity(0.85))
+                                .shadow(color: .black.opacity(0.6), radius: 6)
+                        }
                     }
                     if !slide.text.isEmpty {
-                        let onImage = slide.imageFile != nil
+                        let onImage = (slide.imageFile ?? slide.posterFile) != nil || slide.isVideo
                         Text(slide.text)
                             .font(.system(size: geo.size.height * (onImage ? 0.065 : 0.09), weight: .bold))
                             .minimumScaleFactor(0.3)
@@ -48,7 +60,7 @@ struct ExternalDisplayView: View {
         ZStack {
             Color.black
             if let slide = model.currentSlide {
-                SlideView(slide: slide)
+                SlideView(slide: slide, live: true)
                     .id(slide.id)
                     .transition(.opacity)
             }
