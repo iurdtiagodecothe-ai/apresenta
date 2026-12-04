@@ -25,6 +25,10 @@ final class PresenterModel {
         slides.indices.contains(index + 1) ? slides[index + 1] : nil
     }
 
+    var afterNextSlide: Slide? {
+        slides.indices.contains(index + 2) ? slides[index + 2] : nil
+    }
+
     func start(_ deck: Deck, at startIndex: Int = 0) {
         self.deck = deck
         index = deck.slides.indices.contains(startIndex) ? startIndex : 0

@@ -52,23 +52,13 @@ struct PresenterView: View {
 
                         // Próximo slide (em cima) + lista de músicas (alta, embaixo)
                         VStack(spacing: 10) {
-                            labelled("PRÓXIMO", color: .secondary) {
-                                Group {
-                                    if let next = model.nextSlide {
-                                        SlideView(slide: next)
-                                    } else {
-                                        ZStack {
-                                            Color(.secondarySystemBackground)
-                                            Text("Fim da apresentação")
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                        }
-                                    }
+                            HStack(alignment: .top, spacing: 8) {
+                                labelled("PRÓXIMO", color: .secondary) {
+                                    previewTile(model.nextSlide, empty: "Fim")
                                 }
-                                .aspectRatio(16 / 9, contentMode: .fit)
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.2)))
-                                .frame(maxWidth: .infinity)
+                                labelled("DEPOIS", color: .secondary) {
+                                    previewTile(model.afterNextSlide, empty: "Fim")
+                                }
                             }
                             .frame(maxHeight: stage.size.height * 0.28)
 
@@ -178,6 +168,25 @@ struct PresenterView: View {
     }
 
     // MARK: Auxiliares
+
+    private func previewTile(_ slide: Slide?, empty: String) -> some View {
+        Group {
+            if let slide {
+                SlideView(slide: slide)
+            } else {
+                ZStack {
+                    Color(.secondarySystemBackground)
+                    Text(empty)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .aspectRatio(16 / 9, contentMode: .fit)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.2)))
+        .frame(maxWidth: .infinity)
+    }
 
     private func labelled<Content: View>(
         _ title: String,
