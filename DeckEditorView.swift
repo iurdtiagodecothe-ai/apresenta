@@ -52,7 +52,7 @@ struct DeckEditorView: View {
     private func content(_ deck: Deck) -> some View {
         HStack(spacing: 0) {
             sidebar(deck)
-                .frame(width: 270)
+                .frame(width: 380)
             Divider()
             detail(deck)
         }
@@ -158,26 +158,62 @@ struct DeckEditorView: View {
             .environment(\.editMode, $editMode)
 
             Divider()
-            HStack(spacing: 8) {
+            VStack(spacing: 8) {
                 PhotosPicker(selection: $photoItems, matching: .any(of: [.images, .videos])) {
-                    Label("Fotos/Vídeos", systemImage: "photo.on.rectangle")
+                    actionTile("Fotos e vídeos", icon: "photo.on.rectangle.angled", tint: .blue)
                 }
+                .buttonStyle(.plain)
+
                 Button {
                     showFiles = true
                 } label: {
-                    Label("Arquivos", systemImage: "doc.richtext")
+                    actionTile("Arquivos e PDF", icon: "folder.fill", tint: .orange)
                 }
+                .buttonStyle(.plain)
+
                 Button {
                     addSlide(Slide(text: "Novo texto"))
                 } label: {
-                    Label("Texto", systemImage: "textformat")
+                    actionTile("Texto", icon: "textformat", tint: .green)
                 }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .font(.caption)
-            .padding(10)
+            .padding(12)
         }
+    }
+
+    /// Botão em formato de cartão: ícone redondo à esquerda, nome ao lado.
+    private func actionTile(_ title: String, icon: String, tint: Color) -> some View {
+        HStack(spacing: 14) {
+            ZStack {
+                Circle()
+                    .fill(tint.opacity(0.2))
+                    .frame(width: 44, height: 44)
+                Image(systemName: icon)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(tint)
+            }
+            Text(title)
+                .font(.system(size: 17, weight: .semibold))
+                .lineLimit(1)
+                .foregroundStyle(.primary)
+            Spacer(minLength: 0)
+            Image(systemName: "plus")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(tint)
+        }
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, minHeight: 60)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    /// Chave em formato de pílula, para as opções do vídeo.
+    private func pillToggle(_ title: String, isOn: Binding<Bool>) -> some View {
+        Toggle(title, isOn: isOn)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(Color(.secondarySystemBackground), in: Capsule())
     }
 
     // MARK: Detalhe (slide selecionado + notas)
@@ -193,14 +229,20 @@ struct DeckEditorView: View {
                     .frame(maxWidth: .infinity, maxHeight: 340)
 
                 if slide.isVideo {
-                    HStack(spacing: 18) {
-                        Label("Vídeo", systemImage: "film")
+                    VStack(alignment: .leading, spacing: 10) {
+                        Label("Opções do vídeo", systemImage: "film")
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.secondary)
-                        Toggle("Repetir", isOn: flag(slide, \.videoLoop)).fixedSize()
-                        Toggle("Sem som", isOn: flag(slide, \.videoMuted)).fixedSize()
-                        Toggle("Iniciar sozinho", isOn: flag(slide, \.videoAutoplay)).fixedSize()
-                        Toggle("Preencher tela", isOn: binding(slide, \.fillScreen)).fixedSize()
-                        Spacer()
+                        LazyVGrid(
+                            columns: [GridItem(.adaptive(minimum: 210), spacing: 10)],
+                            alignment: .leading,
+                            spacing: 10
+                        ) {
+                            pillToggle("Repetir", isOn: flag(slide, \.videoLoop))
+                            pillToggle("Sem som", isOn: flag(slide, \.videoMuted))
+                            pillToggle("Iniciar sozinho", isOn: flag(slide, \.videoAutoplay))
+                            pillToggle("Preencher tela", isOn: binding(slide, \.fillScreen))
+                        }
                     }
                 } else {
                 HStack(spacing: 12) {
