@@ -267,6 +267,15 @@ struct PlaylistPanel: View {
                     Image(systemName: audio.isPlaying ? "pause.fill" : "play.fill").frame(width: 24)
                 }
                 Button { audio.next() } label: { Image(systemName: "forward.fill") }
+                Button { audio.toggleRepeatOne() } label: {
+                    Image(systemName: "repeat.1")
+                        .foregroundStyle(audio.repeatOne ? Color.green : Color.accentColor)
+                }
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(Color.green, lineWidth: audio.repeatOne ? 2 : 0)
+                )
+                .accessibilityLabel("Repetir esta música")
                 Button { audio.fadeOutAndPause() } label: {
                     Label("Fade", systemImage: "speaker.slash")
                 }

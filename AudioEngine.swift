@@ -20,6 +20,8 @@ final class AudioEngine {
     var isPlaying = false
     var volume: Float = 0.8
     var loopPlaylist = true
+    /// Repete a mesma música (ou áudio) sem parar, até você desligar.
+    var repeatOne = false
 
     @ObservationIgnored private var player: AVAudioPlayer?
     @ObservationIgnored private let delegate = PlayerDelegate()
@@ -58,6 +60,7 @@ final class AudioEngine {
             let p = try AVAudioPlayer(contentsOf: Media.url(tracks[index].file))
             p.delegate = delegate
             p.volume = volume
+            p.numberOfLoops = repeatOne ? -1 : 0
             p.prepareToPlay()
             p.play()
             player = p
@@ -105,6 +108,11 @@ final class AudioEngine {
         player?.stop()
         player = nil
         isPlaying = false
+    }
+
+    func toggleRepeatOne() {
+        repeatOne.toggle()
+        player?.numberOfLoops = repeatOne ? -1 : 0
     }
 
     func setVolume(_ value: Float) {
