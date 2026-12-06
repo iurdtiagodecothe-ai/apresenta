@@ -1,4 +1,5 @@
 import SwiftUI
+import AVKit
 import UniformTypeIdentifiers
 
 // MARK: - Modo apresentador (só no iPad; a TV mostra apenas o slide)
@@ -103,6 +104,10 @@ struct PresenterView: View {
                 Text(model.externalConnected ? "TV conectada" : "Sem tela externa")
                     .font(.subheadline)
             }
+
+            AirPlayButton()
+                .frame(width: 36, height: 36)
+                .accessibilityLabel("AirPlay: escolher a TV")
 
             Spacer()
 
@@ -326,4 +331,18 @@ struct PlaylistPanel: View {
             }
         }
     }
+}
+
+
+/// Botão oficial do AirPlay: abre a lista de TVs e caixas de som da rede.
+struct AirPlayButton: UIViewRepresentable {
+    func makeUIView(context: Context) -> AVRoutePickerView {
+        let v = AVRoutePickerView()
+        v.prioritizesVideoDevices = true
+        v.activeTintColor = .systemGreen
+        v.tintColor = .systemBlue
+        return v
+    }
+
+    func updateUIView(_ uiView: AVRoutePickerView, context: Context) {}
 }
