@@ -28,6 +28,8 @@ struct DeckEditorView: View {
     @Environment(PresenterModel.self) private var presenter
     @Environment(AudioEngine.self) private var audio
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var phoneTab = 0   // iPhone: 0 = lista, 1 = editar
     @State private var selectedID: UUID?
     @State private var editMode: EditMode = .inactive
     @State private var photoItems: [PhotosPickerItem] = []
@@ -50,11 +52,17 @@ struct DeckEditorView: View {
     // MARK: Layout principal
 
     private func content(_ deck: Deck) -> some View {
-        HStack(spacing: 0) {
-            sidebar(deck)
-                .frame(width: 380)
-            Divider()
-            detail(deck)
+        Group {
+            if sizeClass == .compact {
+                compactBody(deck)
+            } else {
+                HStack(spacing: 0) {
+                    sidebar(deck)
+                        .frame(width: 380)
+                    Divider()
+                    detail(deck)
+                }
+            }
         }
         .navigationTitle(deck.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -108,6 +116,36 @@ struct DeckEditorView: View {
         }
     }
 
+    // MARK: iPhone: uma coluna só, com abas Lista / Editar
+
+    private var listSelection: Binding<UUID?> {
+        Binding(
+            get: { selectedID },
+            set: { newValue in
+                selectedID = newValue
+                if sizeClass == .compact, newValue != nil, !editMode.isEditing { phoneTab = 1 }
+            }
+        )
+    }
+
+    private func compactBody(_ deck: Deck) -> some View {
+        VStack(spacing: 0) {
+            Picker("Tela", selection: $phoneTab) {
+                Text("Lista").tag(0)
+                Text("Editar").tag(1)
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+
+            if phoneTab == 0 {
+                sidebar(deck)
+            } else {
+                ScrollView { detail(deck) }
+            }
+        }
+    }
+
     // MARK: Barra lateral (lista de slides)
 
     private func sidebar(_ deck: Deck) -> some View {
@@ -125,7 +163,7 @@ struct DeckEditorView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
 
-            List(selection: $selectedID) {
+            List(selection: listSelection) {
                 ForEach(Array(deck.slides.enumerated()), id: \.element.id) { i, slide in
                     HStack(spacing: 8) {
                         Text("\(i + 1)")
@@ -234,7 +272,7 @@ struct DeckEditorView: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.secondary)
                         LazyVGrid(
-                            columns: [GridItem(.adaptive(minimum: 210), spacing: 10)],
+                            columns: [GridItem(.adaptive(minimum: sizeClass == .compact ? 150 : 210), spacing: 10)],
                             alignment: .leading,
                             spacing: 10
                         ) {
@@ -245,7 +283,7 @@ struct DeckEditorView: View {
                         }
                     }
                 } else {
-                HStack(spacing: 12) {
+                AdaptiveStack(compact: sizeClass == .compact, spacing: 12) {
                     PhotosPicker(selection: $replaceItem, matching: .images) {
                         Label(slide.imageFile == nil ? "Escolher imagem" : "Trocar imagem",
                               systemImage: "photo")
@@ -277,11 +315,12 @@ struct DeckEditorView: View {
                 TextEditor(text: binding(slide, \.notes))
                     .font(.title3)
                     .scrollContentBackground(.hidden)
+                    .frame(minHeight: sizeClass == .compact ? 200 : nil)
                     .padding(10)
                     .background(Color(.secondarySystemBackground))
                     .clipShape(RoundedRectangle(cornerRadius: 12))
             }
-            .padding(20)
+            .padding(sizeClass == .compact ? 12 : 20)
         } else {
             ContentUnavailableView(
                 "Nenhuma mídia",
@@ -453,6 +492,22 @@ struct PlaylistEditorView: View {
         for url in urls {
             guard let track = Media.importAudio(url) else { continue }
             store.mutate(deckID) { $0.tracks.append(track) }
+        }
+    }
+}
+
+
+/// Lado a lado no iPad; um embaixo do outro no iPhone.
+struct AdaptiveStack<Content: View>: View {
+    let compact: Bool
+    let spacing: CGFloat
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        if compact {
+            VStack(alignment: .leading, spacing: spacing) { content }
+        } else {
+            HStack(spacing: spacing) { content }
         }
     }
 }

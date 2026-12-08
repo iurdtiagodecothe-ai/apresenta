@@ -9,6 +9,7 @@ struct PresenterView: View {
     @Environment(AudioEngine.self) private var audio
     @Environment(\.dismiss) private var dismiss
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var notesSize: CGFloat = 24
     @State private var confirmEnd = false
 
@@ -17,30 +18,14 @@ struct PresenterView: View {
             VStack(spacing: 0) {
                 topBar
 
+                if sizeClass == .compact {
+                    compactStage(geo)
+                } else {
                 GeometryReader { stage in
                     HStack(alignment: .top, spacing: 14) {
                         // Slide que está na TV (grande)
                         labelled("NA TELA", color: .red) {
-                            SlideView(slide: model.currentSlide, live: true)
-                                .aspectRatio(16 / 9, contentMode: .fit)
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
-                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(.red, lineWidth: 2))
-                                .overlay(alignment: .bottom) {
-                                    if model.currentSlide?.isVideo == true {
-                                        VideoControls().padding(8)
-                                    }
-                                }
-                                .overlay {
-                                    if model.isBlack {
-                                        ZStack {
-                                            Color.black.opacity(0.75)
-                                            Text("TELA PRETA NA TV")
-                                                .font(.headline)
-                                                .foregroundStyle(.white)
-                                        }
-                                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                                    }
-                                }
+                            liveSlideCard
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                                 .gesture(
                                     DragGesture(minimumDistance: 30).onEnded { value in
@@ -75,6 +60,7 @@ struct PresenterView: View {
                 Divider()
                 notesArea
                     .frame(height: geo.size.height * 0.20)
+                }
             }
         }
         .background { shortcuts }
@@ -90,7 +76,7 @@ struct PresenterView: View {
     // MARK: Barra superior
 
     private var topBar: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: sizeClass == .compact ? 8 : 14) {
             Button(role: .destructive) {
                 confirmEnd = true
             } label: {
@@ -101,8 +87,10 @@ struct PresenterView: View {
                 Circle()
                     .fill(model.externalConnected ? Color.green : Color.orange)
                     .frame(width: 10, height: 10)
-                Text(model.externalConnected ? "TV conectada" : "Sem tela externa")
-                    .font(.subheadline)
+                if sizeClass != .compact {
+                    Text(model.externalConnected ? "TV conectada" : "Sem tela externa")
+                        .font(.subheadline)
+                }
             }
 
             AirPlayButton()
@@ -112,14 +100,14 @@ struct PresenterView: View {
             Spacer()
 
             Button { model.previous() } label: {
-                Image(systemName: "chevron.left").frame(width: 40, height: 28)
+                Image(systemName: "chevron.left").frame(width: sizeClass == .compact ? 30 : 40, height: 28)
             }
             Text("\(model.index + 1) / \(model.slides.count)")
                 .font(.headline)
                 .monospacedDigit()
-                .frame(minWidth: 70)
+                .frame(minWidth: sizeClass == .compact ? 48 : 70)
             Button { model.next() } label: {
-                Image(systemName: "chevron.right").frame(width: 40, height: 28)
+                Image(systemName: "chevron.right").frame(width: sizeClass == .compact ? 30 : 40, height: 28)
             }
 
             Spacer()
@@ -132,16 +120,76 @@ struct PresenterView: View {
             }
             .tint(model.isBlack ? Color.red : Color.accentColor)
 
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                Text(elapsed(context.date))
-                    .font(.headline)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
+            if sizeClass != .compact {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Text(elapsed(context.date))
+                        .font(.headline)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .buttonStyle(.bordered)
-        .padding(.horizontal, 16)
+        .labelStyle(AdaptiveLabelStyle(iconOnly: sizeClass == .compact))
+        .padding(.horizontal, sizeClass == .compact ? 10 : 16)
         .padding(.vertical, 10)
+    }
+
+    private var liveSlideCard: some View {
+        SlideView(slide: model.currentSlide, live: true)
+                                .aspectRatio(16 / 9, contentMode: .fit)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(.red, lineWidth: 2))
+                                .overlay(alignment: .bottom) {
+                                    if model.currentSlide?.isVideo == true {
+                                        VideoControls().padding(8)
+                                    }
+                                }
+                                .overlay {
+                                    if model.isBlack {
+                                        ZStack {
+                                            Color.black.opacity(0.75)
+                                            Text("TELA PRETA NA TV")
+                                                .font(.headline)
+                                                .foregroundStyle(.white)
+                                        }
+                                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                                    }
+                                }
+    }
+
+    // MARK: iPhone: tudo numa coluna rolável
+
+    private func compactStage(_ geo: GeometryProxy) -> some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                labelled("NA TELA", color: .red) {
+                    liveSlideCard
+                        .frame(maxWidth: .infinity)
+                        .frame(maxHeight: max(180, geo.size.height * 0.5))
+                        .gesture(
+                            DragGesture(minimumDistance: 30).onEnded { value in
+                                if value.translation.width < -40 { model.next() }
+                                else if value.translation.width > 40 { model.previous() }
+                            }
+                        )
+                }
+                HStack(alignment: .top, spacing: 8) {
+                    labelled("PRÓXIMO", color: .secondary) {
+                        previewTile(model.nextSlide, empty: "Fim")
+                    }
+                    labelled("DEPOIS", color: .secondary) {
+                        previewTile(model.afterNextSlide, empty: "Fim")
+                    }
+                }
+                PlaylistPanel()
+                    .frame(height: 300)
+                notesArea
+                    .frame(height: 220)
+            }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 16)
+        }
     }
 
     // MARK: Notas (rodapé)
@@ -345,4 +393,18 @@ struct AirPlayButton: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: AVRoutePickerView, context: Context) {}
+}
+
+
+/// No iPhone os botões da barra mostram só o ícone, para caber na tela.
+struct AdaptiveLabelStyle: LabelStyle {
+    let iconOnly: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        if iconOnly {
+            configuration.icon
+        } else {
+            Label(configuration)
+        }
+    }
 }
