@@ -58,9 +58,14 @@ struct DeckEditorView: View {
             } else {
                 HStack(spacing: 0) {
                     sidebar(deck)
-                        .frame(width: 380)
+                        .frame(width: 320)
                     Divider()
-                    detail(deck)
+                    VStack(spacing: 0) {
+                        actionBar(deck)
+                            .padding(14)
+                        Divider()
+                        detail(deck)
+                    }
                 }
             }
         }
@@ -68,11 +73,6 @@ struct DeckEditorView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button {
-                    showPlaylist = true
-                } label: {
-                    Label("Música (\(deck.tracks.count))", systemImage: "music.note.list")
-                }
                 Button {
                     startPresenting(deck)
                 } label: {
@@ -141,7 +141,7 @@ struct DeckEditorView: View {
             if phoneTab == 0 {
                 sidebar(deck)
             } else {
-                ScrollView { detail(deck) }
+                detail(deck)
             }
         }
     }
@@ -195,28 +195,45 @@ struct DeckEditorView: View {
             .listStyle(.plain)
             .environment(\.editMode, $editMode)
 
-            Divider()
-            VStack(spacing: 8) {
-                PhotosPicker(selection: $photoItems, matching: .any(of: [.images, .videos])) {
-                    actionTile("Fotos e vídeos", icon: "photo.on.rectangle.angled", tint: .blue)
-                }
-                .buttonStyle(.plain)
-
-                Button {
-                    showFiles = true
-                } label: {
-                    actionTile("Arquivos e PDF", icon: "folder.fill", tint: .orange)
-                }
-                .buttonStyle(.plain)
-
-                Button {
-                    addSlide(Slide(text: "Novo texto"))
-                } label: {
-                    actionTile("Texto", icon: "textformat", tint: .green)
-                }
-                .buttonStyle(.plain)
+            if sizeClass == .compact {
+                Divider()
+                actionBar(deck)
+                    .padding(12)
             }
-            .padding(12)
+        }
+    }
+
+    /// Botões de adicionar (fotos/vídeos, arquivos/PDF, texto) e a playlist de música.
+    private func actionBar(_ deck: Deck) -> some View {
+        LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: sizeClass == .compact ? 150 : 220), spacing: 10)],
+            spacing: 10
+        ) {
+            PhotosPicker(selection: $photoItems, matching: .any(of: [.images, .videos])) {
+                actionTile("Fotos e vídeos", icon: "photo.on.rectangle.angled", tint: .blue)
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                showFiles = true
+            } label: {
+                actionTile("Arquivos e PDF", icon: "folder.fill", tint: .orange)
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                addSlide(Slide(text: "Novo texto"))
+            } label: {
+                actionTile("Texto", icon: "textformat", tint: .green)
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                showPlaylist = true
+            } label: {
+                actionTile("Música (\(deck.tracks.count))", icon: "music.note.list", tint: .pink)
+            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -232,16 +249,14 @@ struct DeckEditorView: View {
                     .foregroundStyle(tint)
             }
             Text(title)
-                .font(.system(size: 17, weight: .semibold))
+                .font(.system(size: 18, weight: .semibold))
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
                 .foregroundStyle(.primary)
             Spacer(minLength: 0)
-            Image(systemName: "plus")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(tint)
         }
         .padding(.horizontal, 12)
-        .frame(maxWidth: .infinity, minHeight: 60)
+        .frame(maxWidth: .infinity, minHeight: 64)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
@@ -254,36 +269,60 @@ struct DeckEditorView: View {
             .background(Color(.secondarySystemBackground), in: Capsule())
     }
 
-    // MARK: Detalhe (slide selecionado + notas)
+    // MARK: Detalhe (slide selecionado)
 
     @ViewBuilder
     private func detail(_ deck: Deck) -> some View {
         if let slide = deck.slides.first(where: { $0.id == selectedID }) ?? deck.slides.first {
-            VStack(alignment: .leading, spacing: 14) {
-                SlideView(slide: slide)
-                    .aspectRatio(16 / 9, contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(.white.opacity(0.15)))
-                    .frame(maxWidth: .infinity, maxHeight: 340)
+            if sizeClass == .compact {
+                ScrollView { detailContent(slide) }
+            } else {
+                detailContent(slide)   // iPad: usa a tela toda, sem rolar
+            }
+        } else {
+            ContentUnavailableView(
+                "Nenhuma mídia",
+                systemImage: "photo.on.rectangle.angled",
+                description: Text("Adicione fotos, vídeos, um PDF (exportado do Keynote ou PowerPoint) ou um slide de texto. Tudo fica na mesma lista.")
+            )
+        }
+    }
 
-                if slide.isVideo {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Label("Opções do vídeo", systemImage: "film")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                        LazyVGrid(
-                            columns: [GridItem(.adaptive(minimum: sizeClass == .compact ? 150 : 210), spacing: 10)],
-                            alignment: .leading,
-                            spacing: 10
-                        ) {
-                            pillToggle("Repetir", isOn: flag(slide, \.videoLoop))
-                            pillToggle("Sem som", isOn: flag(slide, \.videoMuted))
-                            pillToggle("Iniciar sozinho", isOn: flag(slide, \.videoAutoplay))
-                            pillToggle("Preencher tela", isOn: binding(slide, \.fillScreen))
-                        }
+    private func detailContent(_ slide: Slide) -> some View {
+        let compact = sizeClass == .compact
+        return VStack(alignment: .leading, spacing: 14) {
+            SlideView(slide: slide)
+                .aspectRatio(16 / 9, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(.white.opacity(0.15)))
+                .frame(maxWidth: .infinity, maxHeight: compact ? 340 : .infinity)
+
+            if slide.isVideo {
+                VStack(alignment: .leading, spacing: 10) {
+                    Label("Opções do vídeo", systemImage: "film")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    LazyVGrid(
+                        columns: [GridItem(.adaptive(minimum: compact ? 150 : 210), spacing: 10)],
+                        alignment: .leading,
+                        spacing: 10
+                    ) {
+                        pillToggle("Repetir", isOn: flag(slide, \.videoLoop))
+                        pillToggle("Sem som", isOn: flag(slide, \.videoMuted))
+                        pillToggle("Iniciar sozinho", isOn: flag(slide, \.videoAutoplay))
+                        pillToggle("Preencher tela", isOn: binding(slide, \.fillScreen))
                     }
-                } else {
-                AdaptiveStack(compact: sizeClass == .compact, spacing: 12) {
+                }
+            } else {
+                // Slide só de texto: aqui se escreve o texto que aparece na tela
+                if slide.imageFile == nil {
+                    TextField("Digite o texto do slide", text: binding(slide, \.text), axis: .vertical)
+                        .lineLimit(2...5)
+                        .font(.title3)
+                        .textFieldStyle(.roundedBorder)
+                }
+
+                AdaptiveStack(compact: compact, spacing: 12) {
                     PhotosPicker(selection: $replaceItem, matching: .images) {
                         Label(slide.imageFile == nil ? "Escolher imagem" : "Trocar imagem",
                               systemImage: "photo")
@@ -303,31 +342,9 @@ struct DeckEditorView: View {
                     }
                     Spacer()
                 }
-                }
-
-                TextField("Texto no slide (opcional)", text: binding(slide, \.text), axis: .vertical)
-                    .lineLimit(1...3)
-                    .textFieldStyle(.roundedBorder)
-
-                Label("Notas — só você vê", systemImage: "note.text")
-                    .font(.headline)
-
-                TextEditor(text: binding(slide, \.notes))
-                    .font(.title3)
-                    .scrollContentBackground(.hidden)
-                    .frame(minHeight: sizeClass == .compact ? 200 : nil)
-                    .padding(10)
-                    .background(Color(.secondarySystemBackground))
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
             }
-            .padding(sizeClass == .compact ? 12 : 20)
-        } else {
-            ContentUnavailableView(
-                "Nenhuma mídia",
-                systemImage: "photo.on.rectangle.angled",
-                description: Text("Adicione fotos, vídeos, um PDF (exportado do Keynote ou PowerPoint) ou um slide de texto. Tudo fica na mesma lista.")
-            )
         }
+        .padding(compact ? 12 : 20)
     }
 
     private func flag(_ slide: Slide, _ keyPath: WritableKeyPath<Slide, Bool?>) -> Binding<Bool> {
