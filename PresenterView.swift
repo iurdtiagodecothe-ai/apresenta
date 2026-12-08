@@ -10,7 +10,6 @@ struct PresenterView: View {
     @Environment(\.dismiss) private var dismiss
 
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @State private var notesSize: CGFloat = 24
     @State private var confirmEnd = false
 
     var body: some View {
@@ -58,8 +57,8 @@ struct PresenterView: View {
                 }
 
                 Divider()
-                notesArea
-                    .frame(height: geo.size.height * 0.20)
+                slideChooser(horizontal: true)
+                    .frame(height: max(120, geo.size.height * 0.24))
                 }
             }
         }
@@ -76,7 +75,7 @@ struct PresenterView: View {
     // MARK: Barra superior
 
     private var topBar: some View {
-        HStack(spacing: sizeClass == .compact ? 8 : 14) {
+        HStack(spacing: sizeClass == .compact ? 6 : 14) {
             Button(role: .destructive) {
                 confirmEnd = true
             } label: {
@@ -120,12 +119,18 @@ struct PresenterView: View {
             }
             .tint(model.isBlack ? Color.red : Color.accentColor)
 
-            if sizeClass != .compact {
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    Text(elapsed(context.date))
-                        .font(.headline)
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                HStack(spacing: 10) {
+                    Text(context.date.formatted(date: .omitted, time: .shortened))
+                        .font(.system(size: sizeClass == .compact ? 17 : 22, weight: .semibold))
                         .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.primary)
+                    if sizeClass != .compact {
+                        Text(elapsed(context.date))
+                            .font(.headline)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
         }
@@ -184,40 +189,86 @@ struct PresenterView: View {
                 }
                 PlaylistPanel()
                     .frame(height: 300)
-                notesArea
-                    .frame(height: 220)
+                slideChooser(horizontal: false)
             }
             .padding(.horizontal, 12)
             .padding(.bottom, 16)
         }
     }
 
-    // MARK: Notas (rodapé)
+    // MARK: Todos os slides (toque para pôr no ar)
 
-    private var notesArea: some View {
+    private func slideChooser(horizontal: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Label("NOTAS", systemImage: "note.text")
-                    .font(.caption.bold())
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Button { notesSize = max(16, notesSize - 4) } label: { Text("A−") }
-                Button { notesSize = min(64, notesSize + 4) } label: { Text("A+") }
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            Label("TODOS OS SLIDES — toque para pôr no ar", systemImage: "square.grid.2x2")
+                .font(.caption.bold())
+                .foregroundStyle(.secondary)
 
-            ScrollView {
-                let notes = model.currentSlide?.notes ?? ""
-                Text(notes.isEmpty ? "Sem notas neste slide." : notes)
-                    .font(.system(size: notesSize))
-                    .foregroundStyle(notes.isEmpty ? .secondary : .primary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            ScrollViewReader { proxy in
+                Group {
+                    if horizontal {
+                        ScrollView(.horizontal, showsIndicators: true) {
+                            LazyHStack(spacing: 10) {
+                                ForEach(Array(model.slides.enumerated()), id: \.element.id) { i, slide in
+                                    slideTile(i, slide)
+                                        .frame(maxHeight: .infinity)
+                                }
+                            }
+                            .padding(.vertical, 4)
+                        }
+                    } else {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 8)], spacing: 8) {
+                            ForEach(Array(model.slides.enumerated()), id: \.element.id) { i, slide in
+                                slideTile(i, slide)
+                            }
+                        }
+                    }
+                }
+                .onChange(of: model.index) { _, new in
+                    withAnimation { proxy.scrollTo(new, anchor: .center) }
+                }
             }
-            .id(model.index)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
+    }
+
+    private func slideTile(_ i: Int, _ slide: Slide) -> some View {
+        let isCurrent = i == model.index
+        return Button {
+            model.go(to: i)
+        } label: {
+            SlideView(slide: slide, thumbnail: true)
+                .aspectRatio(16 / 9, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(isCurrent ? Color.red : Color.white.opacity(0.2),
+                                lineWidth: isCurrent ? 3 : 1)
+                )
+                .overlay(alignment: .topLeading) {
+                    Text("\(i + 1)")
+                        .font(.caption2.bold())
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(isCurrent ? Color.red : Color.black.opacity(0.65), in: Capsule())
+                        .foregroundStyle(.white)
+                        .padding(4)
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    if isCurrent {
+                        Text("NO AR")
+                            .font(.caption2.bold())
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Color.red, in: Capsule())
+                            .foregroundStyle(.white)
+                            .padding(4)
+                    }
+                }
+        }
+        .buttonStyle(.plain)
+        .id(i)
     }
 
     // MARK: Auxiliares

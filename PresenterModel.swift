@@ -55,6 +55,13 @@ final class PresenterModel {
         }
     }
 
+    /// Vai direto para um item (toque na lista de miniaturas).
+    func go(to newIndex: Int) {
+        guard slides.indices.contains(newIndex), newIndex != index else { return }
+        index = newIndex
+        VideoController.shared.prepare(currentSlide)
+    }
+
     func previous() {
         if index > 0 {
             index -= 1
