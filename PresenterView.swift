@@ -35,18 +35,8 @@ struct PresenterView: View {
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
-                        // Próximo slide (em cima) + lista de músicas (alta, embaixo)
+                        // Lista de músicas (ocupa toda a coluna da direita)
                         VStack(spacing: 10) {
-                            HStack(alignment: .top, spacing: 8) {
-                                labelled("PRÓXIMO", color: .secondary) {
-                                    previewTile(model.nextSlide, empty: "Fim")
-                                }
-                                labelled("DEPOIS", color: .secondary) {
-                                    previewTile(model.afterNextSlide, empty: "Fim")
-                                }
-                            }
-                            .frame(maxHeight: stage.size.height * 0.28)
-
                             PlaylistPanel()
                                 .frame(maxHeight: .infinity)
                         }
@@ -179,16 +169,8 @@ struct PresenterView: View {
                             }
                         )
                 }
-                HStack(alignment: .top, spacing: 8) {
-                    labelled("PRÓXIMO", color: .secondary) {
-                        previewTile(model.nextSlide, empty: "Fim")
-                    }
-                    labelled("DEPOIS", color: .secondary) {
-                        previewTile(model.afterNextSlide, empty: "Fim")
-                    }
-                }
                 PlaylistPanel()
-                    .frame(height: 300)
+                    .frame(height: 380)
                 slideChooser(horizontal: false)
             }
             .padding(.horizontal, 12)
