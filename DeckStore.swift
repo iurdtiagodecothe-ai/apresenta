@@ -34,6 +34,45 @@ final class DeckStore {
         mutate(id) { $0.name = clean }
     }
 
+    /// Cria uma cópia completa (os arquivos de mídia também são copiados,
+    /// para que apagar uma apresentação não afete a outra).
+    @discardableResult
+    func duplicateDeck(_ id: UUID) -> UUID? {
+        guard let original = deck(id) else { return nil }
+
+        func copyFile(_ name: String?) -> String? {
+            guard let name else { return nil }
+            let ext = (name as NSString).pathExtension
+            let newName = UUID().uuidString + (ext.isEmpty ? "" : "." + ext)
+            do {
+                try FileManager.default.copyItem(at: Media.url(name), to: Media.url(newName))
+                return newName
+            } catch {
+                return nil
+            }
+        }
+
+        var copy = Deck(name: original.name + " (cópia)")
+        copy.slides = original.slides.map { slide in
+            var s = slide
+            s.id = UUID()
+            s.imageFile = copyFile(slide.imageFile)
+            s.videoFile = copyFile(slide.videoFile)
+            s.posterFile = copyFile(slide.posterFile)
+            return s
+        }
+        copy.tracks = original.tracks.compactMap { track in
+            guard let f = copyFile(track.file) else { return nil }
+            var t = track
+            t.id = UUID()
+            t.file = f
+            return t
+        }
+        decks.append(copy)
+        scheduleSave()
+        return copy.id
+    }
+
     func deleteDeck(_ id: UUID) {
         guard let deck = deck(id) else { return }
         for slide in deck.slides {
