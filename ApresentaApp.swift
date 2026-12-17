@@ -13,6 +13,7 @@ struct ApresentaApp: App {
                 .environment(DeckStore.shared)
                 .environment(PresenterModel.shared)
                 .environment(AudioEngine.shared)
+                .environment(ProjectStore.shared)
                 .preferredColorScheme(.dark)
         }
     }

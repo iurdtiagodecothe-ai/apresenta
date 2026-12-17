@@ -15,10 +15,12 @@ struct PresenterView: View {
     var body: some View {
         GeometryReader { geo in
             VStack(spacing: 0) {
-                topBar
+                topBar(narrow: sizeClass == .compact || geo.size.width < 900)
 
                 if sizeClass == .compact {
                     compactStage(geo)
+                } else if geo.size.height > geo.size.width {
+                    portraitStage(geo)
                 } else {
                 GeometryReader { stage in
                     HStack(alignment: .top, spacing: 14) {
@@ -64,8 +66,8 @@ struct PresenterView: View {
 
     // MARK: Barra superior
 
-    private var topBar: some View {
-        HStack(spacing: sizeClass == .compact ? 6 : 14) {
+    private func topBar(narrow: Bool) -> some View {
+        HStack(spacing: narrow ? 6 : 14) {
             Button(role: .destructive) {
                 confirmEnd = true
             } label: {
@@ -76,7 +78,7 @@ struct PresenterView: View {
                 Circle()
                     .fill(model.externalConnected ? Color.green : Color.orange)
                     .frame(width: 10, height: 10)
-                if sizeClass != .compact {
+                if !narrow {
                     Text(model.externalConnected ? "TV conectada" : "Sem tela externa")
                         .font(.subheadline)
                 }
@@ -89,14 +91,14 @@ struct PresenterView: View {
             Spacer()
 
             Button { model.previous() } label: {
-                Image(systemName: "chevron.left").frame(width: sizeClass == .compact ? 30 : 40, height: 28)
+                Image(systemName: "chevron.left").frame(width: narrow ? 30 : 40, height: 28)
             }
             Text("\(model.index + 1) / \(model.slides.count)")
                 .font(.headline)
                 .monospacedDigit()
-                .frame(minWidth: sizeClass == .compact ? 48 : 70)
+                .frame(minWidth: narrow ? 48 : 70)
             Button { model.next() } label: {
-                Image(systemName: "chevron.right").frame(width: sizeClass == .compact ? 30 : 40, height: 28)
+                Image(systemName: "chevron.right").frame(width: narrow ? 30 : 40, height: 28)
             }
 
             Spacer()
@@ -112,10 +114,10 @@ struct PresenterView: View {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 HStack(spacing: 10) {
                     Text(context.date.formatted(date: .omitted, time: .shortened))
-                        .font(.system(size: sizeClass == .compact ? 17 : 22, weight: .semibold))
+                        .font(.system(size: narrow ? 17 : 22, weight: .semibold))
                         .monospacedDigit()
                         .foregroundStyle(.primary)
-                    if sizeClass != .compact {
+                    if !narrow {
                         Text(elapsed(context.date))
                             .font(.headline)
                             .monospacedDigit()
@@ -125,8 +127,8 @@ struct PresenterView: View {
             }
         }
         .buttonStyle(.bordered)
-        .labelStyle(AdaptiveLabelStyle(iconOnly: sizeClass == .compact))
-        .padding(.horizontal, sizeClass == .compact ? 10 : 16)
+        .labelStyle(AdaptiveLabelStyle(iconOnly: narrow))
+        .padding(.horizontal, narrow ? 10 : 16)
         .padding(.vertical, 10)
     }
 
@@ -151,6 +153,31 @@ struct PresenterView: View {
                                         .clipShape(RoundedRectangle(cornerRadius: 10))
                                     }
                                 }
+    }
+
+    // MARK: iPad na vertical: slide em cima, música no meio, todos os slides embaixo
+
+    private func portraitStage(_ geo: GeometryProxy) -> some View {
+        VStack(spacing: 12) {
+            labelled("NA TELA", color: .red) {
+                liveSlideCard
+                    .frame(maxWidth: .infinity)
+                    .frame(maxHeight: geo.size.height * 0.36)
+                    .gesture(
+                        DragGesture(minimumDistance: 30).onEnded { value in
+                            if value.translation.width < -40 { model.next() }
+                            else if value.translation.width > 40 { model.previous() }
+                        }
+                    )
+            }
+            PlaylistPanel()
+                .frame(height: geo.size.height * 0.24)
+            ScrollView {
+                slideChooser(horizontal: false)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
     }
 
     // MARK: iPhone: tudo numa coluna rolável
@@ -364,6 +391,8 @@ struct PlaylistPanel: View {
                 .accessibilityLabel("Repetir esta música")
                 Button { audio.fadeOutAndPause() } label: {
                     Label("Fade", systemImage: "speaker.slash")
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
                 Slider(
                     value: Binding(
@@ -372,6 +401,7 @@ struct PlaylistPanel: View {
                     ),
                     in: 0...1
                 )
+                .frame(minWidth: 50)
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
