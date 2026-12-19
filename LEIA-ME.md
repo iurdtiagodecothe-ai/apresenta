@@ -8,3 +8,10 @@ Um só app com duas áreas: **Apresentações** (slides, TV, música) e **Estúd
 
 ## Transmissão ao vivo
 Chaves/tokens ficam em `Estudio/LiveSecrets.swift` (mantenha o seu arquivo original se já tiver preenchido).
+
+## Novidades da versão 2.1
+- **Bíblia** (pasta `Biblia/`): Tradução Brasileira (1917), King James e Reina-Valera (1909), todas em domínio público. Busca por referência (João 3:16) ou palavras; adiciona versículos como slides.
+- **Letras** (pasta `Letras/`): biblioteca própria (escrever, colar ou importar .txt); divide em slides por estrofe.
+- **Backup** (pasta `Backup/`): exporta e importa apresentações (.apresenta), com fotos, vídeos e músicas.
+
+Para atualizar o GitHub: envie as pastas `Biblia`, `Letras`, `Backup` e `Estudio`, e os arquivos `.swift` da raiz e `project.yml`.

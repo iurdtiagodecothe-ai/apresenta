@@ -21,9 +21,15 @@ targets:
           - "*.swift"
         excludes:
           - "Estudio/**"
+          - "Biblia/**"
+          - "Letras/**"
+          - "Backup/**"
       - path: Estudio
         includes:
           - "*.swift"
+      - path: Biblia
+      - path: Letras
+      - path: Backup
       - path: Assets.xcassets
     dependencies:
       - package: HaishinKit
@@ -63,5 +69,5 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.apresenta.app
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        MARKETING_VERSION: "2.0"
-        CURRENT_PROJECT_VERSION: "2"
+        MARKETING_VERSION: "2.1"
+        CURRENT_PROJECT_VERSION: "3"

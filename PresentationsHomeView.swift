@@ -12,6 +12,7 @@ struct PresentationsHomeView: View {
     @Environment(DeckStore.self) private var store
     @Environment(PresenterModel.self) private var presenter
     @Environment(AudioEngine.self) private var audio
+    @Environment(LyricsStore.self) private var lyrics
 
     @State private var path: [UUID] = []
     @State private var showNew = false
@@ -22,6 +23,10 @@ struct PresentationsHomeView: View {
     @State private var searchText = ""
     @State private var sortMode: SortMode = .recent
     @State private var presenting = false
+    @State private var exported: ExportedFile?
+    @State private var importingBackup = false
+    @State private var busy = false
+    @State private var backupMessage: String?
 
     private let columns = [GridItem(.adaptive(minimum: 280), spacing: 22)]
 
@@ -68,6 +73,9 @@ struct PresentationsHomeView: View {
                                     Button("Duplicar", systemImage: "plus.square.on.square") {
                                         store.duplicateDeck(deck.id)
                                     }
+                                    Button("Exportar backup", systemImage: "square.and.arrow.up") {
+                                        exportBackup(decks: [deck], songs: [], name: deck.name)
+                                    }
                                     Button("Excluir", systemImage: "trash", role: .destructive) {
                                         deleteID = deck.id
                                     }
@@ -83,6 +91,30 @@ struct PresentationsHomeView: View {
                 .padding(24)
             }
             .toolbar(.hidden, for: .navigationBar)
+            .fileImporter(isPresented: $importingBackup, allowedContentTypes: [.data], allowsMultipleSelection: true) { result in
+                if case .success(let urls) = result { importBackup(urls) }
+            }
+            .sheet(item: $exported) { file in
+                ShareSheet(url: file.url)
+            }
+            .overlay {
+                if busy {
+                    ZStack {
+                        Color.black.opacity(0.5).ignoresSafeArea()
+                        ProgressView("Aguarde…")
+                            .padding(24)
+                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                    }
+                }
+            }
+            .alert(
+                "Backup",
+                isPresented: Binding(get: { backupMessage != nil }, set: { if !$0 { backupMessage = nil } })
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(backupMessage ?? "")
+            }
             .navigationDestination(for: UUID.self) { id in
                 DeckEditorView(deckID: id)
                     .toolbar(.hidden, for: .tabBar)
@@ -124,6 +156,54 @@ struct PresentationsHomeView: View {
         }
     }
 
+    // MARK: Backup
+
+    private func exportBackup(decks: [Deck], songs: [Song], name: String) {
+        store.saveNow()
+        busy = true
+        Task {
+            let result: Result<URL, Error> = await Task.detached {
+                Result { try Backup.export(decks: decks, songs: songs, fileName: name) }
+            }.value
+            busy = false
+            switch result {
+            case .success(let url): exported = ExportedFile(url: url)
+            case .failure(let error): backupMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func importBackup(_ urls: [URL]) {
+        busy = true
+        Task {
+            var decksAdded = 0
+            var songsAdded = 0
+            var problem: String?
+            for url in urls {
+                let result: Result<ImportResult, Error> = await Task.detached {
+                    Result { try Backup.importFile(url) }
+                }.value
+                switch result {
+                case .success(let imported):
+                    store.append(imported.decks)
+                    lyrics.merge(imported.songs)
+                    decksAdded += imported.decks.count
+                    songsAdded += imported.songs.count
+                case .failure(let error):
+                    problem = error.localizedDescription
+                }
+            }
+            busy = false
+            if let problem, decksAdded == 0, songsAdded == 0 {
+                backupMessage = problem
+            } else {
+                var text = "\(decksAdded) apresentação(ões) importada(s)"
+                if songsAdded > 0 { text += " e \(songsAdded) letra(s)" }
+                backupMessage = text + "."
+            }
+        }
+    }
+
     // MARK: Partes da tela
 
     private var header: some View {
@@ -139,6 +219,20 @@ struct PresentationsHomeView: View {
                 .foregroundStyle(.secondary)
             }
             Spacer()
+            Menu {
+                Button("Exportar tudo (backup)", systemImage: "square.and.arrow.up") {
+                    exportBackup(decks: store.decks, songs: lyrics.songs, name: "Apresenta - backup completo")
+                }
+                .disabled(store.decks.isEmpty && lyrics.songs.isEmpty)
+                Button("Importar backup…", systemImage: "square.and.arrow.down") {
+                    importingBackup = true
+                }
+            } label: {
+                Image(systemName: "externaldrive.badge.icloud")
+                    .font(.title2)
+                    .padding(.trailing, 8)
+            }
+            .accessibilityLabel("Backup")
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 Text(context.date.formatted(date: .omitted, time: .shortened))
                     .font(.system(size: 30, weight: .semibold))

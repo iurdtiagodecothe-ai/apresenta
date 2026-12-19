@@ -36,6 +36,8 @@ struct DeckEditorView: View {
     @State private var replaceItem: PhotosPickerItem?
     @State private var showFiles = false
     @State private var showPlaylist = false
+    @State private var showBible = false
+    @State private var showLyrics = false
     @State private var presenting = false
     @State private var importing = false
 
@@ -81,6 +83,12 @@ struct DeckEditorView: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(deck.slides.isEmpty)
             }
+        }
+        .sheet(isPresented: $showBible) {
+            BibleView { slides in addSlides(slides) }
+        }
+        .sheet(isPresented: $showLyrics) {
+            LyricsView { slides in addSlides(slides) }
         }
         .sheet(isPresented: $showPlaylist) {
             PlaylistEditorView(deckID: deckID)
@@ -234,6 +242,20 @@ struct DeckEditorView: View {
                 actionTile("Música (\(deck.tracks.count))", icon: "music.note.list", tint: .pink)
             }
             .buttonStyle(.plain)
+
+            Button {
+                showBible = true
+            } label: {
+                actionTile("Bíblia", icon: "book.fill", tint: .brown)
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                showLyrics = true
+            } label: {
+                actionTile("Letras", icon: "music.quarternote.3", tint: .purple)
+            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -373,6 +395,12 @@ struct DeckEditorView: View {
         presenter.start(deck, at: startIndex)
         audio.load(deck.tracks)
         presenting = true
+    }
+
+    private func addSlides(_ slides: [Slide]) {
+        guard !slides.isEmpty else { return }
+        store.mutate(deckID) { $0.slides.append(contentsOf: slides) }
+        selectedID = slides.first?.id
     }
 
     private func addSlide(_ slide: Slide) {

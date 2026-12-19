@@ -73,6 +73,12 @@ final class DeckStore {
         return copy.id
     }
 
+    /// Acrescenta apresentações vindas de um backup.
+    func append(_ imported: [Deck]) {
+        decks.append(contentsOf: imported)
+        scheduleSave()
+    }
+
     func deleteDeck(_ id: UUID) {
         guard let deck = deck(id) else { return }
         for slide in deck.slides {
