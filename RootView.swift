@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - Raiz do app: duas áreas (Apresentações e Estúdio)
 
 private enum Area: Hashable {
-    case presentations, studio
+    case presentations, studio, remote
 }
 
 struct RootView: View {
@@ -19,8 +19,20 @@ struct RootView: View {
             StudioHomeView()
                 .tabItem { Label("Estúdio", systemImage: "camera.aperture") }
                 .tag(Area.studio)
+
+            RemoteAreaView()
+                .tabItem { Label("Remote", systemImage: "dot.radiowaves.left.and.right") }
+                .tag(Area.remote)
         }
-        .onAppear { area = lastArea == "studio" ? .studio : .presentations }
-        .onChange(of: area) { _, new in lastArea = new == .studio ? "studio" : "presentations" }
+        .onAppear { switch lastArea {
+            case "studio": area = .studio
+            case "remote": area = .remote
+            default: area = .presentations
+            } }
+        .onChange(of: area) { _, new in switch new {
+            case .studio: lastArea = "studio"
+            case .remote: lastArea = "remote"
+            case .presentations: lastArea = "presentations"
+            } }
     }
 }

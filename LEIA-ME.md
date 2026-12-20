@@ -15,3 +15,7 @@ Chaves/tokens ficam em `Estudio/LiveSecrets.swift` (mantenha o seu arquivo origi
 - **Backup** (pasta `Backup/`): exporta e importa apresentações (.apresenta), com fotos, vídeos e músicas.
 
 Para atualizar o GitHub: envie as pastas `Biblia`, `Letras`, `Backup` e `Estudio`, e os arquivos `.swift` da raiz e `project.yml`.
+
+## Versão 2.2: Remote (controle do iTunes/Música)
+Pasta `Remote/` (antigo Remote Culto). Terceira área do app, ao lado de Apresentações e Estúdio.
+Primeira conexão: iPhone/iPad e computador no mesmo Wi-Fi, iTunes (ou Música) aberto; no iTunes, botão Remote e digite o código de 4 dígitos que aparece no app.

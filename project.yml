@@ -24,12 +24,14 @@ targets:
           - "Biblia/**"
           - "Letras/**"
           - "Backup/**"
+          - "Remote/**"
       - path: Estudio
         includes:
           - "*.swift"
       - path: Biblia
       - path: Letras
       - path: Backup
+      - path: Remote
       - path: Assets.xcassets
     dependencies:
       - package: HaishinKit
@@ -46,7 +48,12 @@ targets:
         NSMicrophoneUsageDescription: Para gravar a sua voz nos vídeos e nas transmissões.
         NSSpeechRecognitionUsageDescription: Usado para criar legendas automáticas a partir da fala dos seus vídeos.
         NSCameraUseContinuityCameraDeviceType: true
-        NSLocalNetworkUsageDescription: Para receber comandos do Stream Deck na sua rede Wi-Fi.
+        NSLocalNetworkUsageDescription: Para controlar o iTunes ou o Música no seu computador e receber comandos do Stream Deck na sua rede Wi-Fi.
+        NSBonjourServices:
+          - _touch-able._tcp
+          - _touch-remote._tcp
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
         NSCameraUsageDescription: Para gravar vídeos dentro do app.
         NSPhotoLibraryAddUsageDescription: Para salvar os vídeos exportados nas Fotos.
         UIFileSharingEnabled: true
@@ -69,5 +76,5 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.apresenta.app
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        MARKETING_VERSION: "2.1"
-        CURRENT_PROJECT_VERSION: "3"
+        MARKETING_VERSION: "2.2"
+        CURRENT_PROJECT_VERSION: "4"
