@@ -19,3 +19,7 @@ Para atualizar o GitHub: envie as pastas `Biblia`, `Letras`, `Backup` e `Estudio
 ## Versão 2.2: Remote (controle do iTunes/Música)
 Pasta `Remote/` (antigo Remote Culto). Terceira área do app, ao lado de Apresentações e Estúdio.
 Primeira conexão: iPhone/iPad e computador no mesmo Wi-Fi, iTunes (ou Música) aberto; no iTunes, botão Remote e digite o código de 4 dígitos que aparece no app.
+
+## Versão 2.3: Gravar duplo + teleprompter (Estúdio)
+Arquivos novos em `Estudio/`: `DualCapture.swift` e `DualCameraView.swift`. Mudou também `StudioHomeView.swift`.
+Grava uma vez e gera dois vídeos: vertical 9:16 e horizontal 16:9 (recorte central, melhor em 4K). Teleprompter com velocidade, tamanho, modo Voz, espelho e contagem regressiva.

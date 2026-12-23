@@ -10,6 +10,7 @@ struct StudioHomeView: View {
     @State private var newName = ""
     @State private var newKind: ProjectKind = .video
     @State private var studioMode: StudioMode?
+    @State private var showDual = false
     @State private var filter: LibraryFilter = .all
     @State private var renameID: UUID?
     @State private var renameText = ""
@@ -84,6 +85,9 @@ struct StudioHomeView: View {
             LazyVGrid(columns: tileColumns, spacing: 14) {
                 tile("Gravar", "Câmera própria com modos e predefinições", "record.circle.fill", .red) {
                     studioMode = .record
+                }
+                tile("Gravar duplo", "Vertical e horizontal ao mesmo tempo, com teleprompter", "rectangle.portrait.on.rectangle.portrait.fill", .purple) {
+                    showDual = true
                 }
                 tile("Ao vivo", "YouTube e Facebook, com cena de duas câmeras", "dot.radiowaves.left.and.right", .orange) {
                     studioMode = .live
@@ -204,6 +208,18 @@ struct StudioHomeView: View {
             .toolbar(.hidden, for: .navigationBar)
             .fullScreenCover(item: $studioMode) { m in
                 StudioView(allowLive: true, initialMode: m) { url in
+                    let id = store.add(named: "Gravação")
+                    Task {
+                        if let file = StudioMedia.copyIn(url), let clip = await MediaImport.clip(forVideo: file) {
+                            store.mutate(id) { $0.clips.append(clip) }
+                            path.append(id)
+                        }
+                        try? FileManager.default.removeItem(at: url)
+                    }
+                }
+            }
+            .fullScreenCover(isPresented: $showDual) {
+                DualCameraView { url in
                     let id = store.add(named: "Gravação")
                     Task {
                         if let file = StudioMedia.copyIn(url), let clip = await MediaImport.clip(forVideo: file) {
