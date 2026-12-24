@@ -6,7 +6,6 @@ import UIKit
 @main
 struct ApresentaApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @State private var remote = RemoteModel()
 
     var body: some Scene {
         WindowGroup {
@@ -14,10 +13,8 @@ struct ApresentaApp: App {
                 .environment(DeckStore.shared)
                 .environment(PresenterModel.shared)
                 .environment(AudioEngine.shared)
-                .environment(ProjectStore.shared)
                 .environment(BibleStore.shared)
                 .environment(LyricsStore.shared)
-                .environment(remote)
                 .preferredColorScheme(.dark)
         }
     }

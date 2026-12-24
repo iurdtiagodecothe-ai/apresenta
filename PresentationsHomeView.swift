@@ -117,7 +117,7 @@ struct PresentationsHomeView: View {
             }
             .navigationDestination(for: UUID.self) { id in
                 DeckEditorView(deckID: id)
-                    .toolbar(.hidden, for: .tabBar)
+                    
             }
             .fullScreenCover(isPresented: $presenting) {
                 PresenterView()
