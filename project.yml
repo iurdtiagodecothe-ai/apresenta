@@ -23,11 +23,13 @@ targets:
       - path: Letras
       - path: Backup
       - path: Assets.xcassets
+      - path: PrivacyInfo.xcprivacy
     info:
       path: Config/Info.plist
       properties:
         CFBundleDisplayName: Apresenta
         UILaunchScreen: {}
+        ITSAppUsesNonExemptEncryption: false
         UIBackgroundModes:
           - audio
         UIFileSharingEnabled: true
@@ -48,7 +50,7 @@ targets:
                 UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).ExternalSceneDelegate
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.apresenta.app
+        PRODUCT_BUNDLE_IDENTIFIER: com.apresenta.app.8G69F7P6LH
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         MARKETING_VERSION: "2.4"
         CURRENT_PROJECT_VERSION: "6"
